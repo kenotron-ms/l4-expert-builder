@@ -108,11 +108,21 @@ def resolve_path(
 ) -> Resolution:
     """Resolve ``root`` + ``segments`` against ``context`` into a :class:`Resolution`.
 
-    Returns ``MISSING`` for an absent name/key/index. Raises
-    :class:`TemplateRuntimeError` ONLY for a security refusal (a ``_``-prefixed
-    root or segment), checked BEFORE the access happens on both dotted and
-    bracket forms (AC-19). Genuine faults (``TypeError`` on an unsubscriptable
-    value, etc.) propagate and are wrapped by the caller's
+    Missing-vs-error policy (AC-16 vs AC-20):
+
+    * An absent top-level NAME (``root`` not in ``context``) and an absent
+      DOTTED attribute/key (``a.b.c`` where a link is missing) return
+      ``MISSING`` -- these are "undefined names" governed by lenient-undefined
+      handling (lenient -> ``""``/``False``/``[]``; strict -> raise).
+    * A failed BRACKET subscript (absent dict key ``a["nope"]`` or out-of-range
+      sequence index ``a[99]``) is a RUNTIME FAILURE, so it raises
+      :class:`TemplateRuntimeError` in BOTH lenient and strict mode (AC-16
+      names ``KeyError``; ``IndexError`` is the same class of fault).
+
+    Also raises :class:`TemplateRuntimeError` for a security refusal (a
+    ``_``-prefixed root or segment), checked BEFORE the access happens on both
+    dotted and bracket forms (AC-19). Other genuine faults (``TypeError`` on an
+    unsubscriptable value, etc.) propagate and are wrapped by the caller's
     :func:`render_boundary`.
     """
     if _is_unsafe(root):
@@ -135,15 +145,23 @@ def resolve_path(
             else:
                 return Resolution(MISSING, hint=path)
         else:
+            # Bracket index/key access. A failed subscript (absent dict key or
+            # out-of-range sequence index) is a RUNTIME FAILURE, not an
+            # "undefined name": AC-16 requires KeyError/IndexError to surface as
+            # TemplateRuntimeError even in lenient mode (lenient-undefined per
+            # AC-20 governs missing NAMES and missing DOTTED paths only). We
+            # raise here so the fault is explicit regardless of strict mode; a
+            # TypeError on an unsubscriptable value likewise propagates and is
+            # wrapped by the caller's render_boundary.
             if isinstance(cur, Mapping):
                 if seg not in cur:
-                    return Resolution(MISSING, hint=path)
+                    raise TemplateRuntimeError(f"key {seg!r} not found in {path}")
                 cur = cur[seg]
             else:
                 try:
                     cur = cur[seg]
-                except (IndexError, KeyError):
-                    return Resolution(MISSING, hint=path)
+                except (IndexError, KeyError) as exc:
+                    raise TemplateRuntimeError(f"index {seg!r} out of range in {path}") from exc
                 # TypeError raised here -> wrapped by render_boundary
     return Resolution(FOUND, value=cur, hint=path)
 
@@ -292,8 +310,10 @@ def _eval_value(expr: Expr, context: Mapping[str, Any]) -> Any:
     """Evaluate an ``Expr`` to a concrete Python value (lenient: missing -> None).
 
     Used for operands of comparisons/boolean ops and for dynamic ``GetItem``
-    keys. A missing path becomes ``None`` here so ``a[b]`` with a missing ``b``
-    degrades to a lookup with ``None`` (then MISSING) rather than raising.
+    keys. A missing NAME/dotted path becomes ``None`` here (lenient); a failed
+    bracket subscript (out-of-range index or absent key) is still a runtime
+    failure and raises :class:`TemplateRuntimeError` (AC-16), consistent with
+    :func:`resolve_path`.
     """
     if isinstance(expr, Literal):
         return expr.value

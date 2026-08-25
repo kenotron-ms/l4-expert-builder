@@ -70,14 +70,21 @@ def test_missing_middle_lenient_vs_strict() -> None:
         render("{{ a.b.c }}", ctx, strict=True)
 
 
-def test_out_of_range_lenient_and_strict() -> None:
-    assert render("{{ a[99] }}", {"a": [1]}) == ""  # lenient -> missing
+def test_out_of_range_is_runtime_error() -> None:
+    # An out-of-range bracket index is a runtime failure (IndexError), wrapped
+    # as TemplateRuntimeError in BOTH lenient and strict mode (AC-16). Only a
+    # missing NAME/dotted path is governed by lenient-undefined (AC-20).
+    with pytest.raises(TemplateRuntimeError):
+        render("{{ a[99] }}", {"a": [1]})  # lenient still raises
     with pytest.raises(TemplateRuntimeError):
         render("{{ a[99] }}", {"a": [1]}, strict=True)
 
 
-def test_absent_key_lenient_and_strict() -> None:
-    assert render('{{ a["nope"] }}', {"a": {"x": 1}}) == ""
+def test_absent_key_is_runtime_error() -> None:
+    # An absent dict bracket key is a runtime failure (KeyError), wrapped as
+    # TemplateRuntimeError in BOTH lenient and strict mode (AC-16).
+    with pytest.raises(TemplateRuntimeError):
+        render('{{ a["nope"] }}', {"a": {"x": 1}})  # lenient still raises
     with pytest.raises(TemplateRuntimeError):
         render('{{ a["nope"] }}', {"a": {"x": 1}}, strict=True)
 

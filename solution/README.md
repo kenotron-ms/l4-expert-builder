@@ -78,6 +78,13 @@ uniformly and documents the choice here (and in the module docstrings):
    `strict_undefined=True`, a missing name raises `TemplateRuntimeError` at every
    site instead of substituting.
 
+   "Missing name" here means an absent top-level variable or an absent
+   **dotted** attribute/key (`a.b.c`). A failed **bracket** subscript is a
+   different thing: an out-of-range sequence index (`items[99]`) or an absent
+   dict key (`a["nope"]`) is a *runtime failure*, so it raises
+   `TemplateRuntimeError` in **both** lenient and strict mode (per the
+   error-closure rule below), rather than being treated as an undefined name.
+
 2. **Whitespace: no control / byte-exact.** There is no whitespace control or
    trimming syntax. Every character outside `{{ }}` / `{% %}` is emitted
    verbatim — tabs, spaces, and `\r\n` line endings are preserved exactly, and a
