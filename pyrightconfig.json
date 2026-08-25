@@ -1,0 +1,7 @@
+{
+  "//": "Root pyright config for the test tree. The shipped library is type-checked by solution/pyproject.toml (AC-24: `pyright solution` -> 0 errors). This config adds `solution/` to the import search path so the tests resolve `template_engine` without an editable install. `pytest` resolves once the `dev` extra (solution/pyproject.toml [project.optional-dependencies].dev) is installed.",
+  "include": ["tests"],
+  "extraPaths": ["solution"],
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "standard"
+}

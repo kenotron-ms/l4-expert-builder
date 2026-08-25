@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "template_engine"
+version = "0.1.0"
+description = "A dependency-free text/HTML template engine (stdlib-only)."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# Dev-only tooling for the test suite / quality gates (AC-23/24). The library
+# itself is stdlib-only (``dependencies = []``); these are never imported by the
+# shipped package.
+dev = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["template_engine*"]
+
+[tool.setuptools.package-data]
+template_engine = ["py.typed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyright]
+include = ["template_engine"]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
